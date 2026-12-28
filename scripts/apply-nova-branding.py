@@ -201,7 +201,10 @@ for path in strings:
 control = Path("upstream/ZalithLauncher2/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/game/control")
 converter_kt = r'''package com.movtery.zalithlauncher.game.control
 
-import android.content.res.Resources
+import android.hardware.display.DisplayManager
+import android.util.DisplayMetrics
+import android.view.Display
+import com.movtery.zalithlauncher.context.GlobalContext
 import androidx.compose.ui.graphics.Color
 import com.movtery.inputmap.keycodes.ControlEventKeycode
 import com.movtery.layer_controller.data.ButtonPosition
@@ -258,7 +261,14 @@ object NovaZl1Converter {
     }
 
     private class Conversion(private val root: JSONObject) {
-        private val metrics = Resources.getSystem().displayMetrics
+        // The whole screen, like the first launcher used. System resources report a
+        // narrower width (without the display cutout), which shifted the buttons.
+        private val metrics = DisplayMetrics().also { target ->
+            @Suppress("DEPRECATION")
+            GlobalContext.getSystemService(DisplayManager::class.java)
+                .getDisplay(Display.DEFAULT_DISPLAY)
+                .getRealMetrics(target)
+        }
         private val screenWidth = max(metrics.widthPixels, metrics.heightPixels).toFloat()
         private val screenHeight = min(metrics.widthPixels, metrics.heightPixels).toFloat()
         private val density = metrics.density
@@ -437,7 +447,7 @@ object NovaZl1Converter {
                 "bottom" to screenHeight - height,
                 "top" to 0f,
                 "left" to 0f,
-                "margin" to 2f * density,
+                "margin" to (2f * density).toInt().toFloat(),
                 "preferred_scale" to scale
             )
             fun value(key: String): Float {
@@ -466,6 +476,8 @@ object NovaZl1Converter {
                 pressedContentColor = Color.White,
                 borderWidth = border,
                 pressedBorderWidth = border,
+                fontSize = 14,
+                pressedFontSize = 14,
                 borderColor = stroke,
                 pressedBorderColor = stroke,
                 borderRadius = radius,

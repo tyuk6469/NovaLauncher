@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nova_unofficial" translatable="false">Unofficial Modified Version</string>
+    <string name="nova_unofficial_full">Unofficial Modified Version, based on Zalith Launcher 2</string>
+    <string name="theme_color_nova">Nova violet</string>
+    <string name="nova_play">Play</string>
+    <string name="nova_install_game">Install the game</string>
+    <string name="nova_selected_version">Selected version</string>
+    <string name="nova_loading_versions">Loading versions…</string>
+    <string name="nova_vanilla">No loader</string>
+    <string name="nova_my_versions">My versions</string>
+    <string name="nova_all_versions">All versions</string>
+    <string name="nova_pinned">Pinned</string>
+    <string name="nova_versions_empty">Installed versions will appear here.</string>
+    <string name="nova_account_hint">Tap to sign in</string>
+    <string name="nova_tile_mods">Mods</string>
+    <string name="nova_tile_modpacks">Modpacks</string>
+    <string name="nova_tile_textures">Textures</string>
+    <string name="nova_tile_shaders">Shaders</string>
+    <string name="nova_tile_maps">Maps</string>
+    <string name="nova_tile_controls">Controls</string>
+    <string name="nova_tile_folder">Folder</string>
+    <string name="nova_tile_jar">Run JAR</string>
+    <string name="nova_tile_logs">Logs</string>
+    <string name="nova_tile_about">About</string>
+    <string name="nova_guide_tiles">Quick shortcuts: downloads, controls, game folder and logs. Swipe sideways to see them all</string>
+    <string name="nova_setting_background_title">Animated background</string>
+    <string name="nova_setting_background_summary">Moving glow and stars behind the launcher. Turn off to save battery</string>
+    <string name="nova_about_upstream_text">NovaLauncher is based on this project by MovTery and contributors. License: GPL-3.0</string>
+    <string name="nova_microsoft_unavailable">Microsoft sign-in does not work in this build yet: the launcher has no Microsoft application ID.</string>
+    <string name="nova_microsoft_item_unavailable">Microsoft (not available yet)</string>
+</resources>

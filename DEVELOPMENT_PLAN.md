@@ -7,14 +7,14 @@
 3. [x] Audit the pinned upstream source for reusable Fabric, Forge, Modrinth, CurseForge, and installed-mod-management features.
 4. [ ] Trace the end-to-end flows from home screen through version creation, loader installation, mod discovery, and mod management.
 5. [ ] Verify current CurseForge API authorization and terms; keep it disabled if requirements cannot be met.
-6. [ ] Implement the Nova home screen using existing navigation and state rather than a disconnected mock screen.
+6. [x] Implement the Nova home screen using existing navigation and state rather than a disconnected mock screen.
 7. [ ] Add Nova-specific compatibility safeguards and local JAR import improvements only where the upstream implementation has gaps.
 8. [ ] Implement the optional Optimization Pack with a curated allowlist, per-instance ownership metadata, dependency checks, hashes, and rollback-safe downloads.
 9. [ ] Test supported Minecraft versions, Fabric and Forge, mod installation, single-player, multiplayer, and existing instances on a physical Android device.
 
 ## Current implementation status
 
-The app is currently a branded bootstrap based on the pinned ZalithLauncher2 submodule. The startup notice is injected by `scripts/apply-nova-branding.py` during CI. The main Nova home-screen redesign and Nova-specific Optimization Pack are not implemented yet.
+The app is currently a branded bootstrap based on the pinned ZalithLauncher2 submodule. The Nova theme, home screen and start animation live in `nova/` and are applied by `scripts/apply-nova-branding.py`. They compile and are checked with rendered screens; a check on a phone is still pending. The Optimization Pack is not implemented yet.
 
 The upstream source already includes substantial launcher functionality:
 - Fabric and Forge loader metadata and installation paths.

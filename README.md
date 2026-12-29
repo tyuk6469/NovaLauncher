@@ -4,7 +4,9 @@ NovaLauncher is a personal Android launcher project for Minecraft: Java Edition,
 
 ## Current status
 
-The repository currently builds an **arm64 debug bootstrap APK** from the pinned upstream source. NovaLauncher applies a startup notice identifying it as an unofficial modified version. The current app is still the upstream launcher with a small branding patch; the redesigned Nova home screen and Nova-specific optimization features are not implemented yet.
+The repository currently builds an **arm64 debug bootstrap APK** from the pinned upstream source. NovaLauncher has its own dark violet theme, animated background, home screen and start animation. "Unofficial Modified Version" is shown on the start screen and on the home screen. The Nova-specific optimization features are not implemented yet.
+
+Nova sources live in [`nova/`](nova): `nova/overlay` is copied onto the upstream app and `nova/patches` changes upstream files. `scripts/apply-nova-branding.py` applies both during the build.
 
 A source-level audit found that the pinned upstream already contains:
 - Fabric and Forge loader installation code.
@@ -16,14 +18,14 @@ NovaLauncher should reuse and test these existing flows instead of reimplementin
 
 ## Build
 
-A push to `main` starts the **Bootstrap Android APK** workflow automatically. You can also open the [Actions tab](https://github.com/tyuk6469/NovaLauncher/actions), select the workflow, and press **Run workflow**.
+A pull request or a push to `main` starts the **Bootstrap Android APK** workflow automatically. You can also open the [Actions tab](https://github.com/tyuk6469/NovaLauncher/actions), select the workflow, and press **Run workflow**.
 
 When the run succeeds:
 1. Open the completed workflow run.
 2. Scroll to **Artifacts**.
-3. Download `NovaLauncher-arm64-debug-bootstrap`.
+3. Download the `NovaLauncher-Debug-…-arm64-v8a.apk` file (sign in to GitHub first; it is the APK itself, not a zip).
 
-The APK is a debug build. A successful CI build confirms compilation and artifact upload, not installation or runtime compatibility on a physical phone.
+The APK keeps the debug application id and signing key, so it updates an installed copy, but it is built with the optimised settings of the upstream release (R8, not debuggable). A successful CI build confirms compilation and artifact upload, not installation or runtime compatibility on a physical phone.
 
 ## Upstream source and license
 

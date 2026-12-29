@@ -1,0 +1,924 @@
+diff --git a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/setting/AllSettings.kt b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/setting/AllSettings.kt
+index 3874179..0ef38f0 100644
+--- a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/setting/AllSettings.kt
++++ b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/setting/AllSettings.kt
+@@ -18,6 +18,9 @@
+ 
+ package com.movtery.zalithlauncher.setting
+ 
++import com.movtery.zalithlauncher.setting.unit.EnumSettingUnit
++import com.movtery.zalithlauncher.ui.nova.availablePlatforms
++import com.movtery.zalithlauncher.ui.nova.isCurseForgeAvailable
+ import android.os.Build
+ import androidx.compose.ui.geometry.Offset
+ import androidx.compose.ui.graphics.Color
+@@ -367,8 +370,7 @@ object AllSettings : SettingsRegistry() {
+      */
+     val launcherColorTheme = enumSetting(
+         "launcherColorTheme",
+-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) ColorThemeType.DYNAMIC
+-        else ColorThemeType.EMBERMIRE
++        ColorThemeType.NOVA
+     )
+ 
+     /**
+@@ -384,7 +386,7 @@ object AllSettings : SettingsRegistry() {
+     /**
+      * 启动器UI深色主题
+      */
+-    val launcherDarkMode = enumSetting("launcherDarkMode", DarkMode.FollowSystem)
++    val launcherDarkMode = enumSetting("launcherDarkMode", DarkMode.Enable)
+ 
+     /**
+      * 启动器语言
+@@ -401,6 +403,11 @@ object AllSettings : SettingsRegistry() {
+      */
+     val launcherFestivalEffects = boolSetting("launcherFestivalEffects", true)
+ 
++    /**
++     * Animated Nova background behind the launcher
++     */
++    val novaAnimatedBackground = boolSetting("novaAnimatedBackground", true)
++
+     /**
+      * 动画倍速
+      */
+@@ -606,23 +613,32 @@ object AllSettings : SettingsRegistry() {
+      */
+     val showSponsorship = boolSetting("showSponsorship", true)
+ 
++    /**
++     * CurseForge answers only with an API key; without one start on Modrinth,
++     * even if an earlier build saved CurseForge as the choice
++     */
++    private fun platformSetting(key: String) =
++        EnumSettingUnit(key, if (isCurseForgeAvailable) Platform.CURSEFORGE else Platform.MODRINTH) { raw ->
++            availablePlatforms.firstOrNull { it.name == raw }
++        }.also { refreshableList.add(it) }
++
+     /**
+      * 搜索模组的初始搜索平台
+      */
+-    val searchModPlatform = enumSetting("searchModPlatform", Platform.CURSEFORGE)
++    val searchModPlatform = platformSetting("searchModPlatform")
+ 
+     /**
+      * 搜索整合包的初始搜索平台
+      */
+-    val searchModpackPlatform = enumSetting("searchModpackPlatform", Platform.CURSEFORGE)
++    val searchModpackPlatform = platformSetting("searchModpackPlatform")
+ 
+     /**
+      * 搜索资源包的初始搜索平台
+      */
+-    val searchResourcePackPlatform = enumSetting("searchResourcePackPlatform", Platform.CURSEFORGE)
++    val searchResourcePackPlatform = platformSetting("searchResourcePackPlatform")
+ 
+     /**
+      * 搜索光影的初始搜索平台
+      */
+-    val searchShadersPlatform = enumSetting("searchShadersPlatform", Platform.CURSEFORGE)
++    val searchShadersPlatform = platformSetting("searchShadersPlatform")
+ }
+\ No newline at end of file
+diff --git a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/activities/MainActivity.kt b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/activities/MainActivity.kt
+index 476f711..fbae260 100644
+--- a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/activities/MainActivity.kt
++++ b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/activities/MainActivity.kt
+@@ -18,6 +18,7 @@
+ 
+ package com.movtery.zalithlauncher.ui.activities
+ 
++import com.movtery.zalithlauncher.ui.nova.URL_NOVA_BUILDS
+ import android.annotation.SuppressLint
+ import android.content.Intent
+ import android.net.Uri
+@@ -208,12 +209,7 @@ class MainActivity : BaseAppCompatActivity() {
+         //初始化通知管理（创建渠道）
+         NotificationManager.initManager(this)
+ 
+-        //检查更新
+-        if (!isImporting && launcherUpgradeViewModel.operation == LauncherUpgradeOperation.None) {
+-            lifecycleScope.launch {
+-                launcherUpgradeViewModel.checkOnAppStart()
+-            }
+-        }
++        //NovaLauncher has no update feed: the upstream one would offer the official Zalith build
+ 
+         //错误信息展示
+         lifecycleScope.launch {
+@@ -565,31 +561,7 @@ class MainActivity : BaseAppCompatActivity() {
+      * 检查启动器更新
+      */
+     private fun checkUpdate() {
+-        lifecycleScope.launch(Dispatchers.IO) {
+-            try {
+-                val success = launcherUpgradeViewModel.checkManually(
+-                    onInProgress = {
+-                        withContext(Dispatchers.Main) {
+-                            Toast.makeText(this@MainActivity, getString(R.string.generic_in_progress), Toast.LENGTH_SHORT).show()
+-                        }
+-                    },
+-                    onIsLatest = {
+-                        withContext(Dispatchers.Main) {
+-                            Toast.makeText(this@MainActivity, getString(R.string.upgrade_is_latest), Toast.LENGTH_SHORT).show()
+-                        }
+-                    }
+-                )
+-                if (!success) throw RuntimeException()
+-            } catch (_: TooFrequentOperationException) {
+-                //太频繁了
+-                return@launch
+-            } catch (_: Exception) {
+-                withContext(Dispatchers.Main) {
+-                    Toast.makeText(this@MainActivity, getString(R.string.upgrade_get_remote_failed), Toast.LENGTH_SHORT).show()
+-                }
+-                return@launch
+-            }
+-        }
++        openLink(URL_NOVA_BUILDS)
+     }
+ 
+     /**
+diff --git a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/activities/SplashActivity.kt b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/activities/SplashActivity.kt
+index f63abe0..95457ac 100644
+--- a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/activities/SplashActivity.kt
++++ b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/activities/SplashActivity.kt
+@@ -18,6 +18,16 @@
+ 
+ package com.movtery.zalithlauncher.ui.activities
+ 
++import androidx.compose.animation.Crossfade
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.saveable.rememberSaveable
++import androidx.compose.runtime.setValue
++import com.movtery.zalithlauncher.ui.nova.NovaBackground
++import com.movtery.zalithlauncher.ui.nova.rememberNovaClock
++import com.movtery.zalithlauncher.ui.nova.NovaSplash
+ import android.annotation.SuppressLint
+ import android.content.Intent
+ import android.content.pm.PackageManager
+@@ -79,9 +89,12 @@ class SplashActivity : BaseAppCompatActivity() {
+         initUnpackItems()
+         checkAllTask()
+ 
+-        if (checkTasksToMain()) {
++        //An external import must not wait for the start animation
++        val importing = isImportIntent(intent) && !isLauncherIntent(intent)
++        if (importing && checkTasksToMain()) {
+             return
+         }
++        val skipIntro = importing || savedInstanceState != null
+ 
+         setContent {
+             ZalithLauncherTheme {
+@@ -90,11 +103,24 @@ class SplashActivity : BaseAppCompatActivity() {
+                     color = backgroundColor(),
+                     contentColor = onBackgroundColor()
+                 ) {
+-                    SplashScreen(
+-                        startAllTask = { startAllTask() },
+-                        unpackItems = unpackItems,
+-                        screenViewModel = backStackViewModel
+-                    )
++                    var introRunning by rememberSaveable { mutableStateOf(!skipIntro) }
++                    //After the animation go on to the launcher, or stay here when files must be unpacked
++                    val unpackNeeded = remember { !areAllTasksFinished() }
++                    LaunchedEffect(introRunning) {
++                        if (!introRunning && !unpackNeeded && !isFinishing) checkTasksToMain()
++                    }
++                    Crossfade(targetState = introRunning || !unpackNeeded) { showIntro ->
++                        if (showIntro) {
++                            NovaSplash(onFinished = { introRunning = false })
++                        } else {
++                            NovaBackground(time = rememberNovaClock(running = AllSettings.novaAnimatedBackground.state))
++                            SplashScreen(
++                                startAllTask = { startAllTask() },
++                                unpackItems = unpackItems,
++                                screenViewModel = backStackViewModel
++                            )
++                        }
++                    }
+                 }
+             }
+         }
+@@ -261,6 +287,8 @@ class SplashActivity : BaseAppCompatActivity() {
+         }
+         startActivity(forward)
+         finish()
++        @Suppress("DEPRECATION")
++        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+     }
+ 
+ 
+diff --git a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/components/BackgroundCard.kt b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/components/BackgroundCard.kt
+index f42b2ff..2899c2b 100644
+--- a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/components/BackgroundCard.kt
++++ b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/components/BackgroundCard.kt
+@@ -18,6 +18,11 @@
+ 
+ package com.movtery.zalithlauncher.ui.components
+ 
++import androidx.compose.ui.layout.onSizeChanged
++import com.movtery.zalithlauncher.ui.nova.novaCardSheen
++import com.movtery.zalithlauncher.ui.nova.novaSheen
++import com.movtery.zalithlauncher.ui.nova.rememberNovaEdge
++import com.movtery.zalithlauncher.ui.nova.rememberNovaSheenState
+ import androidx.compose.foundation.BorderStroke
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.ColumnScope
+@@ -57,15 +62,18 @@ fun BackgroundCard(
+     border: BorderStroke? = null,
+     content: @Composable ColumnScope.() -> Unit
+ ) {
++    val sheen = rememberNovaSheenState()
+     Card(
+-        modifier = modifier,
++        modifier = modifier.onSizeChanged { sheen.size = it },
+         shape = shape,
+         colors = colors,
+         elevation = elevation,
+-        border = border,
++        border = border ?: rememberNovaEdge(),
+     ) {
+         Column(
+-            modifier = Modifier.backgroundGlass(blur, colors.containerColor, influencedByBackground),
++            modifier = Modifier
++                .backgroundGlass(blur, colors.containerColor, influencedByBackground)
++                .novaCardSheen(sheen),
+             content = content
+         )
+     }
+@@ -92,17 +100,20 @@ fun BackgroundCard(
+     enabled: Boolean = true,
+     content: @Composable @UiComposable ColumnScope.() -> Unit
+ ) {
++    val sheen = rememberNovaSheenState()
+     Card(
+-        modifier = modifier,
++        modifier = modifier.onSizeChanged { sheen.size = it },
+         shape = shape,
+         colors = colors,
+         elevation = elevation,
+-        border = border,
++        border = border ?: rememberNovaEdge(),
+         onClick = onClick,
+         enabled = enabled,
+     ) {
+         Column(
+-            modifier = Modifier.backgroundGlass(blur, colors.containerColor, influencedByBackground),
++            modifier = Modifier
++                .backgroundGlass(blur, colors.containerColor, influencedByBackground)
++                .novaCardSheen(sheen),
+             content = content
+         )
+     }
+@@ -134,7 +145,9 @@ fun CardTitleLayout(
+             contentColor = contentColor,
+         ) {
+             Column(
+-                modifier = Modifier.backgroundGlass(blur, color, influencedByBackground),
++                modifier = Modifier
++                    .backgroundGlass(blur, color, influencedByBackground)
++                    .novaSheen(),
+                 content = content
+             )
+         }
+diff --git a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/components/_SimpleRail.kt b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/components/_SimpleRail.kt
+index 3ad0e8c..2cf9fb3 100644
+--- a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/components/_SimpleRail.kt
++++ b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/components/_SimpleRail.kt
+@@ -18,6 +18,8 @@
+ 
+ package com.movtery.zalithlauncher.ui.components
+ 
++import androidx.compose.ui.graphics.Brush
++import com.movtery.zalithlauncher.ui.nova.LocalNovaAccent
+ import androidx.compose.animation.animateColorAsState
+ import androidx.compose.animation.core.FastOutSlowInEasing
+ import androidx.compose.animation.core.animateDpAsState
+@@ -75,8 +77,8 @@ fun TextRailItem(
+     selectedPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+     unSelectedPadding: PaddingValues = selectedPadding,
+     shape: Shape = MaterialTheme.shapes.extraLarge,
+-    backgroundColor: Color = MaterialTheme.colorScheme.secondaryContainer,
+-    selectedContentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
++    backgroundBrush: Brush = LocalNovaAccent.current.horizontal,
++    selectedContentColor: Color = LocalNovaAccent.current.onAccent,
+     unselectedContentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+     enabled: Boolean = true
+ ) {
+@@ -106,7 +108,7 @@ fun TextRailItem(
+ 
+             //绘制胶囊形状背景
+             drawRoundRect(
+-                color = backgroundColor,
++                brush = backgroundBrush,
+                 topLeft = Offset(left, 0f),
+                 size = Size(currentWidth, size.height),
+                 cornerRadius = CornerRadius(size.height / 2, size.height / 2)
+diff --git a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/guide/AppGuides.kt b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/guide/AppGuides.kt
+index 4ca4a8a..2af1b1a 100644
+--- a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/guide/AppGuides.kt
++++ b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/guide/AppGuides.kt
+@@ -128,19 +128,9 @@ private fun rememberMainGuides() = rememberGuide(holeRadius = 28.dp) {
+             Text(stringResource(R.string.guide_main_version_list))
+         }
+     }
+-    entry(GuideKeys.Main.Step.CardDrag) {
+-        GuideCard {
+-            Text(stringResource(R.string.guide_main_card_drag_title))
+-            Text(stringResource(R.string.guide_main_card_drag_text))
+-        }
+-    }
+     entry(GuideKeys.Main.Step.CardTip) {
+         GuideCard {
+-            Text(stringResource(R.string.guide_main_card_tip_title))
+-            Text(stringResource(
+-                R.string.guide_main_card_tip_text,
+-                stringResource(R.string.home_add_version_card)
+-            ))
++            Text(stringResource(R.string.nova_guide_tiles))
+         }
+     }
+ }
+diff --git a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/_Navigation.kt b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/_Navigation.kt
+index c046675..c6d32b8 100644
+--- a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/_Navigation.kt
++++ b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/_Navigation.kt
+@@ -18,6 +18,8 @@
+ 
+ package com.movtery.zalithlauncher.ui.screens
+ 
++import androidx.compose.animation.scaleIn
++import androidx.compose.animation.scaleOut
+ import androidx.compose.animation.AnimatedContentTransitionScope
+ import androidx.compose.animation.ContentTransform
+ import androidx.compose.animation.core.FiniteAnimationSpec
+@@ -128,10 +130,14 @@ fun <T : Any> rememberTransitionSpec(): AnimatedContentTransitionScope<Scene<T>>
+         }
+ 
+         {
+-            ContentTransform(
+-                fadeIn(animationSpec = tween),
+-                fadeOut(animationSpec = tween),
+-            )
++            if (type == TransitionAnimationType.CLOSE) {
++                ContentTransform(fadeIn(tween), fadeOut(tween))
++            } else {
++                ContentTransform(
++                    fadeIn(tween) + scaleIn(tween, initialScale = 0.96f),
++                    fadeOut(tween) + scaleOut(tween, targetScale = 1.03f),
++                )
++            }
+         }
+     }
+ }
+\ No newline at end of file
+diff --git a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/AccountManageScreen.kt b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/AccountManageScreen.kt
+index c318b77..bc0aac3 100644
+--- a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/AccountManageScreen.kt
++++ b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/AccountManageScreen.kt
+@@ -18,6 +18,7 @@
+ 
+ package com.movtery.zalithlauncher.ui.screens.content
+ 
++import com.movtery.zalithlauncher.BuildKeys
+ import androidx.compose.foundation.gestures.Orientation
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+@@ -374,7 +375,18 @@ private fun MicrosoftLoginOperation(
+ ) {
+     when (operation) {
+         is MicrosoftLoginOperation.None -> {}
+-        is MicrosoftLoginOperation.Tip -> {
++        is MicrosoftLoginOperation.Tip -> if (BuildKeys.OAUTH_CLIENT_ID.isBlank()) {
++            //This build has no Microsoft application id, so the sign-in request could only fail
++            SimpleAlertDialog(
++                title = stringResource(R.string.account_type_microsoft),
++                text = stringResource(R.string.nova_microsoft_unavailable),
++                onDismiss = {
++                    actions.onIntent(
++                        AccountManageIntent.UpdateMicrosoftLoginOp(MicrosoftLoginOperation.None)
++                    )
++                }
++            )
++        } else {
+             MicrosoftLoginTipDialog(
+                 onDismissRequest = {
+                     actions.onIntent(
+diff --git a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/DownloadScreen.kt b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/DownloadScreen.kt
+index 7fedf29..b36e3ea 100644
+--- a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/DownloadScreen.kt
++++ b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/DownloadScreen.kt
+@@ -18,6 +18,8 @@
+ 
+ package com.movtery.zalithlauncher.ui.screens.content
+ 
++import com.movtery.zalithlauncher.ui.nova.isCurseForgeAvailable
++import com.movtery.zalithlauncher.ui.nova.novaSidePanel
+ import androidx.compose.foundation.basicMarquee
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+@@ -173,7 +175,10 @@ private fun TabMenu(
+         CategoryItem(backScreenViewModel.downloadShadersScreen, { CategoryIcon(R.drawable.ic_lightbulb, R.string.download_category_shaders) }, R.string.download_category_shaders),
+         CategoryItem(NormalNavKey.SearchId, { CategoryIcon(R.drawable.ic_card, R.string.download_category_by_id) }, R.string.download_category_by_id, division = true),
+         CategoryItem(backScreenViewModel.downloadFavoritesScreen, { CategoryIcon(R.drawable.ic_favorite_outlined, R.string.download_category_favorites) }, R.string.download_category_favorites),
+-    )
++    ).filter {
++        //Maps exist only on CurseForge
++        isCurseForgeAvailable || it.key != backScreenViewModel.downloadSavesScreen
++    }
+ 
+     val xOffset by swapAnimateDpAsState(
+         targetValue = (-40).dp,
+@@ -186,8 +191,9 @@ private fun TabMenu(
+         modifier = modifier
+             .fadeEdge(scrollState)
+             .width(IntrinsicSize.Min)
+-            .padding(start = 8.dp)
++            .padding(start = 12.dp, bottom = 12.dp)
+             .offset { IntOffset(x = xOffset.roundToPx(), y = 0) }
++            .novaSidePanel()
+             .verticalScroll(scrollState),
+         horizontalAlignment = Alignment.CenterHorizontally
+     ) {
+diff --git a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/SettingsScreen.kt b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/SettingsScreen.kt
+index 07a7309..1719e0f 100644
+--- a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/SettingsScreen.kt
++++ b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/SettingsScreen.kt
+@@ -18,6 +18,7 @@
+ 
+ package com.movtery.zalithlauncher.ui.screens.content
+ 
++import com.movtery.zalithlauncher.ui.nova.novaSidePanel
+ import androidx.compose.foundation.basicMarquee
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+@@ -139,8 +140,9 @@ private fun TabMenu(
+         modifier = modifier
+             .fadeEdge(scrollState)
+             .width(IntrinsicSize.Min)
+-            .padding(start = 8.dp)
++            .padding(start = 12.dp, bottom = 12.dp)
+             .offset { IntOffset(x = xOffset.roundToPx(), y = 0) }
++            .novaSidePanel()
+             .verticalScroll(scrollState),
+         horizontalAlignment = Alignment.CenterHorizontally
+     ) {
+diff --git a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/VersionSettingsScreen.kt b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/VersionSettingsScreen.kt
+index 425a971..46dfebe 100644
+--- a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/VersionSettingsScreen.kt
++++ b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/VersionSettingsScreen.kt
+@@ -18,6 +18,7 @@
+ 
+ package com.movtery.zalithlauncher.ui.screens.content
+ 
++import com.movtery.zalithlauncher.ui.nova.novaSidePanel
+ import androidx.compose.foundation.basicMarquee
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+@@ -186,8 +187,9 @@ private fun TabMenu(
+         modifier = modifier
+             .fadeEdge(scrollState)
+             .width(IntrinsicSize.Min)
+-            .padding(start = 8.dp)
++            .padding(start = 12.dp, bottom = 12.dp)
+             .offset { IntOffset(x = xOffset.roundToPx(), y = 0) }
++            .novaSidePanel()
+             .verticalScroll(scrollState),
+         horizontalAlignment = Alignment.CenterHorizontally
+     ) {
+diff --git a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/download/assets/elements/_Search.Filter.kt b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/download/assets/elements/_Search.Filter.kt
+index fd64440..0922ccd 100644
+--- a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/download/assets/elements/_Search.Filter.kt
++++ b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/download/assets/elements/_Search.Filter.kt
+@@ -18,6 +18,7 @@
+ 
+ package com.movtery.zalithlauncher.ui.screens.content.download.assets.elements
+ 
++import com.movtery.zalithlauncher.ui.nova.availablePlatforms
+ import androidx.compose.animation.AnimatedVisibility
+ import androidx.compose.animation.animateContentSize
+ import androidx.compose.animation.core.animateFloatAsState
+@@ -505,7 +506,7 @@ fun PlatformListLayout(
+ ) {
+     FilterListLayout(
+         modifier = modifier,
+-        items = Platform.entries,
++        items = availablePlatforms,
+         selectionMode = FilterSelectionMode.Single,
+         selectedItems = listOfNotNull(searchPlatform),
+         onSelectionChange = { new ->
+diff --git a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/download/assets/search/SearchIdScreen.kt b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/download/assets/search/SearchIdScreen.kt
+index 97233c7..275993e 100644
+--- a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/download/assets/search/SearchIdScreen.kt
++++ b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/download/assets/search/SearchIdScreen.kt
+@@ -18,6 +18,7 @@
+ 
+ package com.movtery.zalithlauncher.ui.screens.content.download.assets.search
+ 
++import com.movtery.zalithlauncher.ui.nova.availablePlatforms
+ import androidx.compose.animation.core.Animatable
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
+@@ -124,7 +125,7 @@ private class SearchIdViewModel: ViewModel() {
+     val defaultClasses = PlatformClasses.MOD
+ 
+     var projectId by mutableStateOf("")
+-    var platform by mutableStateOf(Platform.CURSEFORGE)
++    var platform by mutableStateOf(availablePlatforms.first())
+ 
+     /** 搜索页面操作状态 */
+     var operation by mutableStateOf<SearchIdOperation>(SearchIdOperation.None)
+diff --git a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/elements/AccountElements.kt b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/elements/AccountElements.kt
+index 7ec2f36..6a96eb7 100644
+--- a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/elements/AccountElements.kt
++++ b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/elements/AccountElements.kt
+@@ -469,7 +469,11 @@ fun LoginMenuDialog(
+                             //微软登录
+                             LoginItem(
+                                 modifier = Modifier.fillMaxWidth(),
+-                                title = stringResource(R.string.account_type_microsoft),
++                                title = if (BuildKeys.OAUTH_CLIENT_ID.isBlank()) {
++                                    stringResource(R.string.nova_microsoft_item_unavailable)
++                                } else {
++                                    stringResource(R.string.account_type_microsoft)
++                                },
+                                 onClick = {
+                                     onMicrosoftLogin()
+                                     onDismissRequest()
+diff --git a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/home/HomeCards.kt b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/home/HomeCards.kt
+index ca54590..cb43386 100644
+--- a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/home/HomeCards.kt
++++ b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/home/HomeCards.kt
+@@ -97,9 +97,7 @@ object HomeCards {
+ 
+     /** 系统卡片（不可变更） */
+     fun systemCards(): List<SystemCard> = buildList {
+-        if (BuildConfig.DEBUG) {
+-            add(debugWarningCard())
+-        }
++        //NovaLauncher ships debug-signed test builds, the permanent warning card is not shown
+     }
+ 
+     /**
+diff --git a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/settings/AboutInfoScreen.kt b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/settings/AboutInfoScreen.kt
+index 0f2649f..6092ae9 100644
+--- a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/settings/AboutInfoScreen.kt
++++ b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/settings/AboutInfoScreen.kt
+@@ -18,6 +18,7 @@
+ 
+ package com.movtery.zalithlauncher.ui.screens.content.settings
+ 
++import com.movtery.zalithlauncher.ui.nova.URL_NOVA_PROJECT
+ import androidx.compose.foundation.Image
+ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.layout.Arrangement
+@@ -103,7 +104,7 @@ fun AboutInfoScreen(
+                 ) {
+                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                         ButtonIconItem(
+-                            icon = painterResource(R.drawable.img_launcher),
++                            icon = painterResource(R.drawable.nova_icon),
+                             title = BuildKeys.LAUNCHER_NAME,
+                             text = stringResource(R.string.about_launcher_version, BuildConfig.VERSION_NAME),
+                             button = {
+@@ -112,6 +113,19 @@ fun AboutInfoScreen(
+                                 ) {
+                                     Text(text = stringResource(R.string.upgrade_title))
+                                 }
++                                Button(
++                                    onClick = { openLink(URL_NOVA_PROJECT) }
++                                ) {
++                                    Text(text = stringResource(R.string.about_launcher_project_link))
++                                }
++                            }
++                        )
++
++                        ButtonIconItem(
++                            icon = painterResource(R.drawable.img_launcher),
++                            title = "Zalith Launcher 2",
++                            text = stringResource(R.string.nova_about_upstream_text),
++                            button = {
+                                 Button(
+                                     onClick = { openLink(URL_PROJECT) }
+                                 ) {
+@@ -123,7 +137,7 @@ fun AboutInfoScreen(
+                         ButtonIconItem(
+                             icon = painterResource(R.drawable.img_avatar_movtery),
+                             title = stringResource(R.string.about_launcher_author_movtery_title),
+-                            text = stringResource(R.string.about_launcher_author_movtery_text, BuildKeys.LAUNCHER_NAME),
++                            text = stringResource(R.string.about_launcher_author_movtery_text, "Zalith Launcher 2"),
+                             button = {
+                                 Button(
+                                     onClick = { openLink(URL_SUPPORT) }
+diff --git a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/settings/LauncherSettingsScreen.kt b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/settings/LauncherSettingsScreen.kt
+index 4c6ebc4..4869073 100644
+--- a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/settings/LauncherSettingsScreen.kt
++++ b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/content/settings/LauncherSettingsScreen.kt
+@@ -177,6 +177,7 @@ fun LauncherSettingsScreen(
+                         },
+                         getRadioText = { enum ->
+                             when (enum) {
++                                ColorThemeType.NOVA -> stringResource(R.string.theme_color_nova)
+                                 ColorThemeType.DYNAMIC -> stringResource(R.string.theme_color_dynamic)
+                                 ColorThemeType.EMBERMIRE -> stringResource(R.string.theme_color_embermire)
+                                 ColorThemeType.VELVET_ROSE -> stringResource(R.string.theme_color_velvet_rose)
+@@ -215,6 +216,14 @@ fun LauncherSettingsScreen(
+                         }
+                     )
+ 
++                    SwitchSettingsCard(
++                        modifier = Modifier.fillMaxWidth(),
++                        position = CardPosition.Middle,
++                        unit = AllSettings.novaAnimatedBackground,
++                        title = stringResource(R.string.nova_setting_background_title),
++                        summary = stringResource(R.string.nova_setting_background_summary)
++                    )
++
+                     SwitchSettingsCard(
+                         modifier = Modifier.fillMaxWidth(),
+                         position = CardPosition.Middle,
+diff --git a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/main/MainScreen.kt b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/main/MainScreen.kt
+index d2d4309..90a9909 100644
+--- a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/main/MainScreen.kt
++++ b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/main/MainScreen.kt
+@@ -18,6 +18,12 @@
+ 
+ package com.movtery.zalithlauncher.ui.screens.main
+ 
++import com.movtery.zalithlauncher.ui.nova.LocalNovaBackdrop
++import com.movtery.zalithlauncher.ui.nova.LocalNovaClock
++import com.movtery.zalithlauncher.ui.nova.NovaBackground
++import com.movtery.zalithlauncher.ui.nova.NovaBrandTitle
++import com.movtery.zalithlauncher.ui.nova.NovaHomeScreen
++import com.movtery.zalithlauncher.ui.nova.rememberNovaClock
+ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+ import androidx.compose.animation.AnimatedVisibility
+ import androidx.compose.animation.Crossfade
+@@ -163,8 +169,15 @@ fun MainScreen(
+ 
+     val backgroundColor = if (isBackgroundValid) {
+         backgroundColor().copy(alpha = launcherBackgroundOpacity)
+-    } else backgroundColor()
++    } else Color.Transparent
+ 
++    val novaClock = rememberNovaClock(running = AllSettings.novaAnimatedBackground.state)
++    if (!isBackgroundValid) NovaBackground(time = novaClock)
++
++    CompositionLocalProvider(
++        LocalNovaClock provides novaClock,
++        LocalNovaBackdrop provides !isBackgroundValid
++    ) {
+     Surface(
+         modifier = Modifier.fillMaxSize(),
+         color = backgroundColor,
+@@ -177,7 +190,7 @@ fun MainScreen(
+             TopBar(
+                 modifier = Modifier
+                     .fillMaxWidth()
+-                    .height(40.dp),
++                    .height(46.dp),
+                 mainScreenKey = mainScreenKey,
+                 inLauncherScreen = inLauncherScreen,
+                 taskRunning = tasks.isEmpty(),
+@@ -243,6 +256,7 @@ fun MainScreen(
+             }
+         }
+     }
++    }
+ }
+ 
+ @Composable
+@@ -340,17 +354,14 @@ private fun <E: TitledNavKey> TopBar(
+                 val maxLines = 1
+ 
+                 if (parent == null) {
+-                    if (festivals.isEmpty()) {
+-                        Text(
+-                            text = BuildKeys.LAUNCHER_IDENTIFIER,
+-                            style = style,
+-                            softWrap = softWarp,
+-                            maxLines = maxLines
+-                        )
+-                    } else {
++                    Row(
++                        verticalAlignment = Alignment.CenterVertically,
++                        horizontalArrangement = Arrangement.spacedBy(20.dp)
++                    ) {
++                        NovaBrandTitle()
+                         FestivalTitleText(
+                             festivals = festivals,
+-                            style = style,
++                            style = MaterialTheme.typography.labelMedium,
+                             maxLines = maxLines
+                         )
+                     }
+@@ -526,7 +537,7 @@ private fun NavigationUI(
+             popTransitionSpec = rememberTransitionSpec(),
+             entryProvider = entryProvider {
+                 entry<NormalNavKey.LauncherMain> {
+-                    LauncherScreen(
++                    NovaHomeScreen(
+                         backStackViewModel = screenBackStackModel,
+                         navigateToVersions = navigateToVersions,
+                         onLaunchGame = { version ->
+@@ -545,9 +556,6 @@ private fun NavigationUI(
+                                 screenBackStackModel.mainScreen.navigateTo(NormalNavKey.VersionsManager)
+                             }
+                         },
+-                        onOpenLink = {
+-                            eventViewModel.sendEvent(EventViewModel.Event.OpenLink(it))
+-                        },
+                         startGuideOnce = { keys ->
+                             eventViewModel.sendStartGuideOnce(keys)
+                         }
+diff --git a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/splash/SplashScreen.kt b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/splash/SplashScreen.kt
+index 7088f5d..dd12c87 100644
+--- a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/splash/SplashScreen.kt
++++ b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/screens/splash/SplashScreen.kt
+@@ -18,6 +18,7 @@
+ 
+ package com.movtery.zalithlauncher.ui.screens.splash
+ 
++import com.movtery.zalithlauncher.ui.nova.NovaBrandTitle
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+@@ -60,7 +61,7 @@ fun SplashScreen(
+         TopBar(
+             modifier = Modifier
+                 .fillMaxWidth()
+-                .height(40.dp),
++                .height(48.dp),
+             contentColor = onBackgroundColor()
+         )
+ 
+@@ -87,10 +88,7 @@ private fun TopBar(
+             modifier = modifier,
+             horizontalArrangement = Arrangement.Center
+         ) {
+-            Text(
+-                modifier = Modifier.align(Alignment.CenterVertically),
+-                text = BuildKeys.LAUNCHER_NAME
+-            )
++            NovaBrandTitle(modifier = Modifier.align(Alignment.CenterVertically))
+         }
+     }
+ }
+diff --git a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/theme/ColorTheme.kt b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/theme/ColorTheme.kt
+index aac26d2..ebf9e5b 100644
+--- a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/theme/ColorTheme.kt
++++ b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/theme/ColorTheme.kt
+@@ -31,6 +31,7 @@ data class ColorTheme(
+ )
+ 
+ enum class ColorThemeType {
++    NOVA,
+     DYNAMIC,
+     EMBERMIRE,
+     VELVET_ROSE,
+diff --git a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/theme/NativeThemeUtils.kt b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/theme/NativeThemeUtils.kt
+index 03c684d..86e4763 100644
+--- a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/theme/NativeThemeUtils.kt
++++ b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/theme/NativeThemeUtils.kt
+@@ -203,6 +203,7 @@ private fun getSeedColor(context: Context, darkTheme: Boolean): Int {
+ 
+ private fun getPredefinedSeedColor(theme: ColorThemeType, darkTheme: Boolean): Int {
+     return when (theme) {
++        ColorThemeType.NOVA -> if (darkTheme) 0xFFB89CFF.toInt() else 0xFF6B3FE0.toInt()
+         ColorThemeType.EMBERMIRE -> if (darkTheme) 0xFFFFB598.toInt() else 0xFFA63A17.toInt()
+         ColorThemeType.VELVET_ROSE -> if (darkTheme) 0xFFF9B2D2.toInt() else 0xFF723D57.toInt()
+         ColorThemeType.MISTWAVE -> if (darkTheme) 0xFFCEF3F9.toInt() else 0xFF426469.toInt()
+diff --git a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/theme/Palette.kt b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/theme/Palette.kt
+index edbea57..33de3b0 100644
+--- a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/theme/Palette.kt
++++ b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/theme/Palette.kt
+@@ -18,6 +18,7 @@
+ 
+ package com.movtery.zalithlauncher.ui.theme
+ 
++import com.movtery.zalithlauncher.ui.nova.LocalNovaBackdrop
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.surfaceColorAtElevation
+ import androidx.compose.runtime.Composable
+@@ -42,7 +43,10 @@ fun onBackgroundColor(): Color = MaterialTheme.colorScheme.onSurfaceVariant
+ @Composable
+ fun cardColor(
+     influencedByBackground: Boolean = true
+-): Color = influencedByBackgroundColor(
++): Color = if (influencedByBackground && LocalNovaBackdrop.current) {
++    //Let the animated Nova background shine through
++    MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.78f)
++} else influencedByBackgroundColor(
+     color = MaterialTheme.colorScheme.surfaceBright,
+     enabled = influencedByBackground
+ )
+diff --git a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/theme/Theme.kt b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/theme/Theme.kt
+index f4fc3a1..d40c1b4 100644
+--- a/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/theme/Theme.kt
++++ b/ZalithLauncher/src/main/java/com/movtery/zalithlauncher/ui/theme/Theme.kt
+@@ -18,6 +18,10 @@
+ 
+ package com.movtery.zalithlauncher.ui.theme
+ 
++import com.movtery.zalithlauncher.ui.nova.LocalNovaAccent
++import com.movtery.zalithlauncher.ui.nova.novaAccentOf
++import com.movtery.zalithlauncher.ui.nova.novaDark
++import com.movtery.zalithlauncher.ui.nova.novaLight
+ import android.os.Build
+ import androidx.compose.material3.ColorScheme
+ import androidx.compose.material3.MaterialExpressiveTheme
+@@ -622,6 +626,7 @@ fun ZalithLauncherTheme(
+             }
+ 
+             darkTheme -> when (colorTheme) {
++                ColorThemeType.NOVA -> novaDark
+                 ColorThemeType.EMBERMIRE -> embermireDark
+                 ColorThemeType.VELVET_ROSE -> velvetRoseDark
+                 ColorThemeType.MISTWAVE -> mistwaveDark
+@@ -633,10 +638,11 @@ fun ZalithLauncherTheme(
+                     color = customColor,
+                     style = customPaletteStyle
+                 )
+-                else -> embermireDark
++                else -> novaDark
+             }
+ 
+             else -> when (colorTheme) {
++                ColorThemeType.NOVA -> novaLight
+                 ColorThemeType.EMBERMIRE -> embermireLight
+                 ColorThemeType.VELVET_ROSE -> velvetRoseLight
+                 ColorThemeType.MISTWAVE -> mistwaveLight
+@@ -648,7 +654,7 @@ fun ZalithLauncherTheme(
+                     color = customColor,
+                     style = customPaletteStyle
+                 )
+-                else -> embermireLight
++                else -> novaLight
+             }
+         }
+     }
+@@ -675,7 +681,13 @@ fun ZalithLauncherTheme(
+ 
+     CompositionLocalProvider(
+         LocalBackgroundViewModel provides backgroundViewModel,
+-        LocalFestivals provides festivals
++        LocalFestivals provides festivals,
++        LocalNovaAccent provides remember(currentDisplayScheme) {
++            novaAccentOf(
++                scheme = currentDisplayScheme,
++                isNovaTheme = currentDisplayScheme === novaDark || currentDisplayScheme === novaLight
++            )
++        }
+     ) {
+         MaterialExpressiveTheme(
+             colorScheme = currentDisplayScheme,
+diff --git a/ZalithLauncher/src/main/res/values-night/themes.xml b/ZalithLauncher/src/main/res/values-night/themes.xml
+index 1d78703..947648e 100644
+--- a/ZalithLauncher/src/main/res/values-night/themes.xml
++++ b/ZalithLauncher/src/main/res/values-night/themes.xml
+@@ -1,13 +1,15 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+     <style name="AppTheme.ZalithLauncher" parent="Theme.Material3.Dark.NoActionBar">
++        <item name="android:windowBackground">@color/nova_window</item>
+         <item name="android:windowFullscreen">true</item>
+         <item name="android:windowContentOverlay">@null</item>
+     </style>
+     <style name="AppTheme.SplashScreen" parent="@style/Theme.SplashScreen">
+         <item name="postSplashScreenTheme">@style/AppTheme.ZalithLauncher</item>
+-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_launcher</item>
+-        <item name="windowSplashScreenAnimationDuration">200</item>
++        <item name="windowSplashScreenAnimatedIcon">@drawable/nova_splash</item>
++        <item name="windowSplashScreenAnimationDuration">420</item>
++        <item name="windowSplashScreenBackground">@color/nova_window</item>
+         <item name="windowActionBar">false</item>
+         <item name="windowNoTitle">true</item>
+         <item name="android:windowFullscreen">true</item>
+diff --git a/ZalithLauncher/src/main/res/values/themes.xml b/ZalithLauncher/src/main/res/values/themes.xml
+index 6cb5829..b2c5e5c 100644
+--- a/ZalithLauncher/src/main/res/values/themes.xml
++++ b/ZalithLauncher/src/main/res/values/themes.xml
+@@ -1,13 +1,15 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+     <style name="AppTheme.ZalithLauncher" parent="Theme.Material3.Light.NoActionBar">
++        <item name="android:windowBackground">@color/nova_window</item>
+         <item name="android:windowFullscreen">true</item>
+         <item name="android:windowContentOverlay">@null</item>
+     </style>
+     <style name="AppTheme.SplashScreen" parent="@style/Theme.SplashScreen">
+         <item name="postSplashScreenTheme">@style/AppTheme.ZalithLauncher</item>
+-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_launcher</item>
+-        <item name="windowSplashScreenAnimationDuration">200</item>
++        <item name="windowSplashScreenAnimatedIcon">@drawable/nova_splash</item>
++        <item name="windowSplashScreenAnimationDuration">420</item>
++        <item name="windowSplashScreenBackground">@color/nova_window</item>
+         <item name="windowActionBar">false</item>
+         <item name="windowNoTitle">true</item>
+         <item name="android:windowFullscreen">true</item>

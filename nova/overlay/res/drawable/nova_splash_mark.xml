@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NovaLauncher letter mark for the system start screen. The safe circle is 2/3 of the canvas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <group android:name="mark" android:pivotX="144" android:pivotY="144">
+        <path android:pathData="M96,196 L96,92 L122,92 L166,152 L166,92 L192,92 L192,196 L166,196 L122,136 L122,196 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="96" android:startY="92" android:endX="192" android:endY="196">
+                    <item android:offset="0" android:color="#FFD9A8FF" />
+                    <item android:offset="0.5" android:color="#FF7C4DFF" />
+                    <item android:offset="1" android:color="#FF7FC4FF" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+</vector>

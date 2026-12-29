@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nova_unofficial_full">Unofficial Modified Version. Неофициальная версия на основе Zalith Launcher 2</string>
+    <string name="theme_color_nova">Фиолетовая Nova</string>
+    <string name="nova_play">Играть</string>
+    <string name="nova_install_game">Установить игру</string>
+    <string name="nova_selected_version">Выбранная версия</string>
+    <string name="nova_loading_versions">Загружаю версии…</string>
+    <string name="nova_vanilla">Без загрузчика</string>
+    <string name="nova_my_versions">Мои версии</string>
+    <string name="nova_all_versions">Все версии</string>
+    <string name="nova_pinned">Закреплено</string>
+    <string name="nova_versions_empty">Здесь появятся установленные версии.</string>
+    <string name="nova_account_hint">Нажмите, чтобы войти</string>
+    <string name="nova_tile_mods">Моды</string>
+    <string name="nova_tile_modpacks">Сборки</string>
+    <string name="nova_tile_textures">Текстуры</string>
+    <string name="nova_tile_shaders">Шейдеры</string>
+    <string name="nova_tile_maps">Карты</string>
+    <string name="nova_tile_controls">Управление</string>
+    <string name="nova_tile_folder">Папка</string>
+    <string name="nova_tile_jar">Запуск JAR</string>
+    <string name="nova_tile_logs">Логи</string>
+    <string name="nova_tile_about">О лаунчере</string>
+    <string name="nova_guide_tiles">Быстрые кнопки: загрузки, управление, папка игры и логи. Листайте вбок, чтобы увидеть все</string>
+    <string name="nova_setting_background_title">Анимированный фон</string>
+    <string name="nova_setting_background_summary">Движущееся сияние и звёзды за интерфейсом. Выключите, чтобы беречь заряд</string>
+    <string name="nova_about_upstream_text">NovaLauncher основан на этом проекте MovTery и участников. Лицензия: GPL-3.0</string>
+    <string name="nova_microsoft_unavailable">Вход через Microsoft в этой сборке пока не работает: у лаунчера ещё нет своего ключа приложения Microsoft.</string>
+    <string name="nova_microsoft_item_unavailable">Microsoft (пока недоступно)</string>
+</resources>

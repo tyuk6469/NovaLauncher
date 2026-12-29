@@ -3,6 +3,7 @@ name: Bootstrap Android APK
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -54,19 +55,20 @@ jobs:
             -Plauncher_name="NovaLauncher" \
             -Plauncher_short_name="NOVA" \
             -Purl_home="https://github.com/tyuk6469/NovaLauncher" \
-            -Plauncher_version_code="1" \
-            -Plauncher_version_name="0.1.0" \
+            -Plauncher_version_code="2" \
+            -Plauncher_version_name="0.2.0" \
 
       - name: Build arm64 debug APK
         working-directory: upstream/ZalithLauncher2
         run: |
           ./gradlew ZalithLauncher:assembleDebug -Darch=arm64 --stacktrace \
+            -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=2g -Dfile.encoding=UTF-8" \
             -Plauncher_app_name="NovaLauncher" \
             -Plauncher_name="NovaLauncher" \
             -Plauncher_short_name="NOVA" \
             -Purl_home="https://github.com/tyuk6469/NovaLauncher" \
-            -Plauncher_version_code="1" \
-            -Plauncher_version_name="0.1.0" \
+            -Plauncher_version_code="2" \
+            -Plauncher_version_name="0.2.0" \
 
       - name: Verify APK output
         run: |
@@ -77,9 +79,9 @@ jobs:
           find upstream/ZalithLauncher2/ZalithLauncher/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -exec ls -lh {} \;
 
       - name: Upload bootstrap APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: NovaLauncher-arm64-debug-bootstrap
           path: upstream/ZalithLauncher2/ZalithLauncher/build/outputs/apk/debug/*.apk
+          archive: false # a phone gets the .apk itself, not a zip
           if-no-files-found: error
           retention-days: 30

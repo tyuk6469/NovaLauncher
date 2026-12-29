@@ -79,9 +79,9 @@ jobs:
           find upstream/ZalithLauncher2/ZalithLauncher/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -exec ls -lh {} \;
 
       - name: Upload bootstrap APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: NovaLauncher-arm64-debug-bootstrap
           path: upstream/ZalithLauncher2/ZalithLauncher/build/outputs/apk/debug/*.apk
+          archive: false # a phone gets the .apk itself, not a zip
           if-no-files-found: error
           retention-days: 30

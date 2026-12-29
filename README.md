@@ -23,7 +23,7 @@ A pull request or a push to `main` starts the **Bootstrap Android APK** workflow
 When the run succeeds:
 1. Open the completed workflow run.
 2. Scroll to **Artifacts**.
-3. Download `NovaLauncher-arm64-debug-bootstrap`.
+3. Download the `NovaLauncher-Debug-…-arm64-v8a.apk` file (sign in to GitHub first; it is the APK itself, not a zip).
 
 The APK keeps the debug application id and signing key, so it updates an installed copy, but it is built with the optimised settings of the upstream release (R8, not debuggable). A successful CI build confirms compilation and artifact upload, not installation or runtime compatibility on a physical phone.
 
